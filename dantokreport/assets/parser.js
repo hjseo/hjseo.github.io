@@ -137,17 +137,26 @@
    *  - Mac csv:   KakaoTalk_Chat_방이름_2024-01-01-12-00-00.csv
    * .txt 파일 이름에는 방 이름이 없으므로 쓰지 않습니다. (내용에 없으면 기본값 "우리 단톡방")
    */
+  /** 날짜·시간 조각인지 (예: 2026-12-05, 20261205, 152011, 2026. 12. 5, 오후 3.20, 15시20분) */
+  function isDateish(t) {
+    t = t.trim();
+    return /\d/.test(t) && /^[\d\s\-.:()년월일시분초오전후APMapm]+$/.test(t);
+  }
+
   function roomFromFileName(fileName) {
     if (!fileName) return '';
     var base = String(fileName).split(/[\\/]/).pop().replace(/\.(txt|csv|zip)$/i, '')
       .replace(/\s*\(\d+\)$/, '');   // 같은 이름으로 다시 받았을 때 붙는 " (1)"
-    // KakaoTalk_Chat_방이름_날짜 (아이폰 zip, Mac csv). 방 이름에 _가 있어도 마지막 날짜 앞까지가 이름
-    var m = /^KakaoTalk_Chats?_(.+)_\d{4}[\d\-._ :]*$/i.exec(base);
-    if (m) return cleanRoom(m[1]);
-    // 날짜가 없는 경우: KakaoTalk_Chat_방이름 (뒤가 날짜·숫자뿐이면 이름이 아님)
-    m = /^KakaoTalk_Chats?_(.+)$/i.exec(base);
-    if (m && !/^[\d\s\-._:]+$/.test(m[1])) return cleanRoom(m[1]);
-    return '';
+    var m = /^KakaoTalk_Chats?_(.+)$/i.exec(base);
+    if (!m) return '';
+    // KakaoTalk_Chat_방이름_날짜[_시간…] : 끝에서부터 날짜·시간 조각을 떼어 냄 (방 이름 속 _는 유지)
+    var parts = m[1].split('_');
+    while (parts.length > 1 && isDateish(parts[parts.length - 1])) parts.pop();
+    var room = parts.join('_');
+    // 방 이름 끝에 날짜가 공백으로 붙은 경우 (예: "방이름 2026-12-05 15.20.11")
+    room = room.replace(/\s+\d{4}[\d\s\-.:년월일시분초오전후]*$/, '');
+    if (!room || isDateish(room)) return '';   // 이름 없이 날짜만 있는 경우 (KakaoTalk_Chats_2026-12-05)
+    return cleanRoom(room);
   }
 
   /**
