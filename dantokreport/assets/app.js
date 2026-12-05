@@ -42,13 +42,15 @@
   function setHTML(id, html) { var el = $(id); if (el) el.innerHTML = html; }
   function setText(id, text) { var el = $(id); if (el) el.textContent = text; }
 
-  /** 결과 카드와 링크에 쓸 방 이름 */
+  /**
+   * 결과 카드·상단·링크에 쓸 방 이름
+   * 기본값은 대화 파일에 적힌 원래 방 이름. 카드 위 입력칸에서 바꾸면 그 이름을 씁니다.
+   * (이름 가리기는 사람 이름만 가리고 방 이름은 그대로 둡니다)
+   */
   function displayRoom() {
     if (IS_SHARED) return state.roomName || '우리 단톡방';
     var input = $('roomInput');
-    var room = (input && input.value.trim()) || '우리 단톡방';
-    if (state.mask && room === state.roomName) room = '우리 단톡방';
-    return room;
+    return (input && input.value.trim()) || state.roomName || '우리 단톡방';
   }
 
   /* ---------- file handling (index.html) ---------- */
@@ -58,13 +60,13 @@
     el.hidden = false;
   }
 
-  function loadText(text, isDemo) {
+  function loadText(text, isDemo, fileName) {
     $('error').hidden = true;
     $('loading').hidden = false;
     $('result').hidden = true;
     setTimeout(function () {
       var parsed;
-      try { parsed = TalkParser.parse(text); }
+      try { parsed = TalkParser.parse(text, fileName); }
       catch (e) { parsed = { messages: [] }; }
       $('loading').hidden = true;
       if (!parsed.messages.length) {
@@ -109,7 +111,7 @@
       return { text: text, count: count };
     }).then(function (found) {
       setLoading('대화를 분석하고 있어요…');
-      loadText(found.text, false);
+      loadText(found.text, false, found.name || file.name);
     }).catch(function (e) {
       $('loading').hidden = true;
       setLoading('대화를 분석하고 있어요…');
@@ -126,7 +128,7 @@
         showError('<b>파일이 너무 커요(300MB 초과).</b> 기간을 나눠 내보내거나 PC에서 시도해 주세요.');
         return;
       }
-      return file.arrayBuffer().then(function (buf) { loadText(TalkParser.decode(buf), false); });
+      return file.arrayBuffer().then(function (buf) { loadText(TalkParser.decode(buf), false, file.name); });
     }).catch(function () { showError('파일을 읽지 못했어요. 다시 시도해 주세요.'); });
   }
 
@@ -144,7 +146,7 @@
   /* ---------- render (both pages) ---------- */
   function render() {
     var a = state.analysis;
-    setText('roomLabel', IS_SHARED ? displayRoom() : (state.mask ? '우리 단톡방' : (state.roomName || '우리 단톡방')));
+    setText('roomLabel', displayRoom());
     renderStats(a);
     renderAwards(a);
     renderRanking(a);
@@ -592,7 +594,7 @@
   $('period').addEventListener('change', function (e) { state.months = +e.target.value; run(); });
   $('mask').addEventListener('change', function (e) { state.mask = e.target.checked; render(); });
   $('moreBtn').addEventListener('click', function () { state.showAll = !state.showAll; renderRanking(state.analysis); });
-  $('roomInput').addEventListener('input', function () { if (state.analysis) renderCard(state.analysis); });
+  $('roomInput').addEventListener('input', function () { if (state.analysis) { renderCard(state.analysis); setText('roomLabel', displayRoom()); } });
 
   // 가이드 탭
   document.querySelectorAll('.tab').forEach(function (tab) {

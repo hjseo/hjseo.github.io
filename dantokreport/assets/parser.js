@@ -75,22 +75,47 @@
     return msgs;
   }
 
+  // 파일 맨 위에 적힌 원래 방 이름
+  //  - 한국어: "우리끼리 여행 계획방 님과 카카오톡 대화"
+  //  - 영어:   "KakaoTalk Chats with 우리끼리 여행 계획방" / "Talk with ..."
+  var ROOM_PATTERNS = [
+    /^(.+?)\s*님과 카카오톡 대화\s*$/,
+    /^KakaoTalk Chats? with (.+?)\s*$/i,
+    /^Talk with (.+?)\s*$/i
+  ];
+
+  function cleanRoom(name) {
+    return String(name || '').replace(/^﻿/, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  }
+
   function detectRoomName(lines) {
     for (var i = 0; i < Math.min(lines.length, 5); i++) {
-      var m = /^(.+?) 님과 카카오톡 대화\s*$/.exec(lines[i]);
-      if (m) return m[1].trim();
+      var line = lines[i].replace(/^﻿/, '');
+      for (var j = 0; j < ROOM_PATTERNS.length; j++) {
+        var m = ROOM_PATTERNS[j].exec(line);
+        if (m && cleanRoom(m[1])) return cleanRoom(m[1]);
+      }
     }
     return '';
   }
 
+  /** 파일 이름에 방 이름이 들어 있는 경우 (Mac: KakaoTalk_Chat_방이름_2024-01-01-12-00-00.csv) */
+  function roomFromFileName(fileName) {
+    if (!fileName) return '';
+    var base = String(fileName).split(/[\\/]/).pop().replace(/\.(txt|csv|zip)$/i, '');
+    var m = /^KakaoTalk_Chat_(.+?)_\d{4}-\d{2}-\d{2}/.exec(base);
+    return m ? cleanRoom(m[1]) : '';
+  }
+
   /**
    * @param {string} text 파일 전체 텍스트
+   * @param {string} [fileName] 올린 파일 이름 (방 이름을 찾는 데 보조로 사용)
    * @returns {{messages: Array<{t:number,s:string,x:string}>, roomName: string, format: string}}
    */
-  function parse(text) {
+  function parse(text, fileName) {
     text = text.replace(/^﻿/, '');
     if (/^"?Date"?,"?User"?,"?Message"?/.test(text)) {
-      return { messages: parseMacCSV(text), roomName: '', format: 'mac-csv' };
+      return { messages: parseMacCSV(text), roomName: roomFromFileName(fileName), format: 'mac-csv' };
     }
 
     var lines = text.split(/\r?\n/);
@@ -138,7 +163,7 @@
 
     var format = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; })[0];
     msgs.sort(function (a, b) { return a.t - b.t; });
-    return { messages: msgs, roomName: detectRoomName(lines), format: msgs.length ? format : 'unknown' };
+    return { messages: msgs, roomName: detectRoomName(lines) || roomFromFileName(fileName), format: msgs.length ? format : 'unknown' };
   }
 
   /** ArrayBuffer → 문자열 (UTF-8 우선, 실패 시 EUC-KR) */
