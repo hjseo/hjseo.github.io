@@ -60,7 +60,7 @@
     el.hidden = false;
   }
 
-  function loadText(text, isDemo, fileName) {
+  function loadText(text, isDemo, fileName, roomHint) {
     $('error').hidden = true;
     $('loading').hidden = false;
     $('result').hidden = true;
@@ -75,7 +75,8 @@
         return;
       }
       state.messages = parsed.messages;
-      state.roomName = isDemo ? '우리끼리 여행 계획방 (예시)' : (parsed.roomName || '');
+      // zip은 파일 이름(KakaoTalk_Chat_방이름_날짜.zip)의 방 이름을 먼저 씀
+      state.roomName = isDemo ? '우리끼리 여행 계획방 (예시)' : (roomHint || parsed.roomName || '');
       state.months = 0; state.showAll = false;
       $('period').value = '0';
       $('roomInput').value = state.roomName;
@@ -111,7 +112,7 @@
       return { text: text, count: count };
     }).then(function (found) {
       setLoading('대화를 분석하고 있어요…');
-      loadText(found.text, false, found.name || file.name);
+      loadText(found.text, false, found.name, TalkParser.roomFromFileName(file.name));
     }).catch(function (e) {
       $('loading').hidden = true;
       setLoading('대화를 분석하고 있어요…');

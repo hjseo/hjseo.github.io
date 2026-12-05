@@ -138,9 +138,14 @@
    */
   function roomFromFileName(fileName) {
     if (!fileName) return '';
-    var base = String(fileName).split(/[\\/]/).pop().replace(/\.(txt|csv|zip)$/i, '');
-    var m = /^KakaoTalk_Chat_(.+?)_\d{4}-\d{2}-\d{2}/.exec(base);
+    var base = String(fileName).split(/[\\/]/).pop().replace(/\.(txt|csv|zip)$/i, '')
+      .replace(/\s*\(\d+\)$/, '');   // 같은 이름으로 다시 받았을 때 붙는 " (1)"
+    // KakaoTalk_Chat_방이름_날짜 (아이폰 zip, Mac csv). 방 이름에 _가 있어도 마지막 날짜 앞까지가 이름
+    var m = /^KakaoTalk_Chats?_(.+)_\d{4}[\d\-._ :]*$/i.exec(base);
     if (m) return cleanRoom(m[1]);
+    // 날짜가 없는 경우: KakaoTalk_Chat_방이름 (뒤가 날짜·숫자뿐이면 이름이 아님)
+    m = /^KakaoTalk_Chats?_(.+)$/i.exec(base);
+    if (m && !/^[\d\s\-._:]+$/.test(m[1])) return cleanRoom(m[1]);
     if (/^(talk|kakao|chat|카카오톡|대화|messages?|export)/i.test(base) || /^[\d\s._\-:()]+$/.test(base)) return '';
     return cleanRoom(base);
   }
@@ -213,7 +218,7 @@
     }
   }
 
-  var api = { parse: parse, decode: decode };
+  var api = { parse: parse, decode: decode, roomFromFileName: roomFromFileName };
   root.TalkParser = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
