@@ -132,9 +132,10 @@
   }
 
   /**
-   * 파일 이름에 방 이름이 들어 있는 경우
-   *  - Mac: KakaoTalk_Chat_방이름_2024-01-01-12-00-00.csv
-   *  - 그 밖: 이름을 직접 바꾼 파일(예: 우리반.txt). 자동으로 붙는 이름(Talk_…, KakaoTalk…, 숫자)은 제외
+   * 파일 이름에 방 이름이 들어 있는 경우만: KakaoTalk_Chat_방이름_날짜
+   *  - 아이폰 zip: KakaoTalk_Chat_방이름_2026-12-05-15-20-11.zip
+   *  - Mac csv:   KakaoTalk_Chat_방이름_2024-01-01-12-00-00.csv
+   * .txt 파일 이름에는 방 이름이 없으므로 쓰지 않습니다. (내용에 없으면 기본값 "우리 단톡방")
    */
   function roomFromFileName(fileName) {
     if (!fileName) return '';
@@ -146,13 +147,12 @@
     // 날짜가 없는 경우: KakaoTalk_Chat_방이름 (뒤가 날짜·숫자뿐이면 이름이 아님)
     m = /^KakaoTalk_Chats?_(.+)$/i.exec(base);
     if (m && !/^[\d\s\-._:]+$/.test(m[1])) return cleanRoom(m[1]);
-    if (/^(talk|kakao|chat|카카오톡|대화|messages?|export)/i.test(base) || /^[\d\s._\-:()]+$/.test(base)) return '';
-    return cleanRoom(base);
+    return '';
   }
 
   /**
    * @param {string} text 파일 전체 텍스트
-   * @param {string} [fileName] 올린 파일 이름 (방 이름을 찾는 데 보조로 사용)
+   * @param {string} [fileName] 올린 파일 이름 (Mac .csv의 방 이름을 찾는 데만 사용)
    * @returns {{messages: Array<{t:number,s:string,x:string}>, roomName: string, format: string}}
    */
   function parse(text, fileName) {
@@ -206,7 +206,7 @@
 
     var format = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; })[0];
     msgs.sort(function (a, b) { return a.t - b.t; });
-    return { messages: msgs, roomName: detectRoomName(lines) || roomFromFileName(fileName), format: msgs.length ? format : 'unknown' };
+    return { messages: msgs, roomName: detectRoomName(lines), format: msgs.length ? format : 'unknown' };
   }
 
   /** ArrayBuffer → 문자열 (UTF-8 우선, 실패 시 EUC-KR) */
