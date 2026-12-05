@@ -88,23 +88,61 @@
     return String(name || '').replace(/^﻿/, '').replace(/\s+/g, ' ').trim().slice(0, 60);
   }
 
+  var SAVED_LINE = /^(저장한 날짜|Date Saved)\s*:/i;
+  var MSG_OR_DATE = /^(\[.+?\] \[|-{3,}|\d{4}[년.\-/]|[A-Za-z]{3,9}\.? \d{1,2}, \d{4})/;
+
+  /** 머리글 한 줄에서 '카카오톡 대화' 같은 꾸밈말을 떼고 방 이름만 남김 */
+  function stripTitle(line) {
+    return cleanRoom(String(line)
+      .replace(/^﻿/, '')
+      .replace(/^카카오톡\s*대화\s*[-:|·]\s*/, '')          // "카카오톡 대화 - 방이름"
+      .replace(/\s*(님과|와|과)?\s*카카오톡\s*대화\s*$/, '')  // "방이름 님과 카카오톡 대화" / "방이름 카카오톡 대화"
+      .replace(/^(KakaoTalk\s+)?Chats?\s+with\s+/i, '')
+      .replace(/^Talk\s+with\s+/i, ''));
+  }
+
   function detectRoomName(lines) {
-    for (var i = 0; i < Math.min(lines.length, 5); i++) {
-      var line = lines[i].replace(/^﻿/, '');
+    var top = lines.slice(0, 6).map(function (l) { return l.replace(/^﻿/, ''); });
+    // 1) 알려진 머리글 모양
+    for (var i = 0; i < top.length; i++) {
       for (var j = 0; j < ROOM_PATTERNS.length; j++) {
-        var m = ROOM_PATTERNS[j].exec(line);
+        var m = ROOM_PATTERNS[j].exec(top[i]);
         if (m && cleanRoom(m[1])) return cleanRoom(m[1]);
+      }
+    }
+    // 2) "저장한 날짜" 바로 위 줄을 방 이름 줄로 봄 (기기·버전마다 머리글 문구가 조금 다름)
+    for (var k = 0; k < top.length; k++) {
+      if (!SAVED_LINE.test(top[k])) continue;
+      for (var p = k - 1; p >= 0; p--) {
+        var t = top[p].trim();
+        if (!t) continue;
+        if (MSG_OR_DATE.test(t)) break;
+        return stripTitle(t);
+      }
+      break;
+    }
+    // 3) 첫 줄에 '카카오톡 대화'가 들어 있으면
+    for (var q = 0; q < Math.min(top.length, 2); q++) {
+      if (/카카오톡\s*대화/.test(top[q]) && !MSG_OR_DATE.test(top[q])) {
+        var s = stripTitle(top[q]);
+        if (s) return s;
       }
     }
     return '';
   }
 
-  /** 파일 이름에 방 이름이 들어 있는 경우 (Mac: KakaoTalk_Chat_방이름_2024-01-01-12-00-00.csv) */
+  /**
+   * 파일 이름에 방 이름이 들어 있는 경우
+   *  - Mac: KakaoTalk_Chat_방이름_2024-01-01-12-00-00.csv
+   *  - 그 밖: 이름을 직접 바꾼 파일(예: 우리반.txt). 자동으로 붙는 이름(Talk_…, KakaoTalk…, 숫자)은 제외
+   */
   function roomFromFileName(fileName) {
     if (!fileName) return '';
     var base = String(fileName).split(/[\\/]/).pop().replace(/\.(txt|csv|zip)$/i, '');
     var m = /^KakaoTalk_Chat_(.+?)_\d{4}-\d{2}-\d{2}/.exec(base);
-    return m ? cleanRoom(m[1]) : '';
+    if (m) return cleanRoom(m[1]);
+    if (/^(talk|kakao|chat|카카오톡|대화|messages?|export)/i.test(base) || /^[\d\s._\-:()]+$/.test(base)) return '';
+    return cleanRoom(base);
   }
 
   /**
